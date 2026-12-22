@@ -24,8 +24,6 @@ from doubtdesk.auth.store import cleanup_expired_auth_records
 from doubtdesk.quotas import cleanup_ask_requests
 from doubtdesk.auth.routes import router as auth_router
 from doubtdesk.auth.dependencies import allowed_origins
-from doubtdesk.evals.routes import router as evals_router
-from doubtdesk.evals.store import mark_interrupted
 from doubtdesk.ingestion import jobs as ingestion_jobs
 from doubtdesk.ingestion.registry import fail_stale_ingestions
 from doubtdesk.observability.tracing import flush_traces
@@ -50,7 +48,6 @@ async def lifespan(app: FastAPI):
     config = runtime_settings()
     configure_threads()
     initialize_database()
-    mark_interrupted()
     fail_stale_ingestions()
     ingestion_jobs.remove_stale_uploads()
     cleanup_expired_auth_records()
@@ -111,4 +108,3 @@ app.include_router(router)
 app.include_router(conversations_router)
 app.include_router(admin_router)
 app.include_router(auth_router)
-app.include_router(evals_router)

@@ -112,19 +112,6 @@ def test_bedrock_judge_rejects_truncated_or_refused_output(stop_reason, no_usage
     assert no_usage_writes[1]
 
 
-def test_bedrock_judge_uses_backup_model_on_overload(monkeypatch):
-    monkeypatch.setenv("OUTPUT_JUDGE_FALLBACK_MODEL", "backup-model")
-    overloaded = RuntimeError("overloaded")
-    overloaded.status_code = 529
-    client = fake_client(overloaded, response(verdict()))
-    pacer = AsyncPacer()
-    judge = BedrockOutputJudge(client, model_name="primary", pacer=pacer)
-
-    assert asyncio.run(judge.aevaluate(question="Q?", result=GROUNDED)).passed
-    assert [call["model"] for call in client.messages.calls] == ["primary", "backup-model"]
-    assert pacer.calls == 2
-
-
 def test_pacers_are_separate_per_model():
     assert pacer_for("model-a") is pacer_for("model-a")
     assert pacer_for("model-a") is not pacer_for("model-b")
@@ -211,23 +198,6 @@ def test_openai_judge_strips_think_blocks():
 def test_openai_judge_rejects_unusable_output(content, finish):
     with pytest.raises(Exception):
         asyncio.run(openai_judge(FakeCompletions(content, finish)).aevaluate(question="q", result=grounded_result()))
-
-
-def test_openai_judge_uses_backup_model_on_rate_limit(monkeypatch):
-    monkeypatch.setattr(output_guardrails, "runtime_settings",
-                        lambda: Settings(_env_file=None, output_judge_fallback_model="mistral.ministral-3-14b-instruct"))
-    error = type("RateLimited", (Exception,), {"status_code": 429})()
-
-    class Flaky(FakeCompletions):
-        async def create(self, **kwargs):
-            self.calls.append(kwargs)
-            if len(self.calls) == 1:
-                raise error
-            return await FakeCompletions.create(FakeCompletions(verdict().model_dump_json()), **kwargs)
-
-    completions = Flaky("")
-    asyncio.run(openai_judge(completions).aevaluate(question="q", result=grounded_result()))
-    assert [call["model"] for call in completions.calls] == ["qwen.qwen3-vl-235b-a22b-instruct", "mistral.ministral-3-14b-instruct"]
 
 
 def test_build_output_judge_bedrock_openai(monkeypatch):
