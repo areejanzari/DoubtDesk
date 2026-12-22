@@ -131,14 +131,6 @@ class OutputJudge:
         if wait_ms >= runtime_settings().output_judge_wait_log_ms:
             logger.warning("output_judge pacer_wait_ms=%d request_id=%s model=%s", wait_ms, request_id, model)
 
-    def _backup_model(self, exc, used_model):
-        code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-        backup = runtime_settings().output_judge_fallback_model.strip()
-        if code not in (429, 500, 502, 503, 504, 529) or not backup or backup == used_model:
-            return None
-        logger.warning("Output judge provider failed (%s). Attempting backup model %s", code, backup)
-        return backup
-
     def _finish(self, verdict: JudgeVerdict, used_model: str, document_grounded: bool) -> JudgeVerdict:
         verdict.passed = bool(
             verdict.passed
@@ -173,16 +165,8 @@ class OutputJudge:
             self._record_usage(response, request_id, conversation_id, model, started, wait_ms)
             return verdict
 
-        used_model = self.model_name
-        try:
-            verdict = call(used_model)
-        except Exception as exc:
-            backup = self._backup_model(exc, used_model)
-            if backup is None:
-                raise
-            used_model = backup
-            verdict = call(used_model)
-        return self._finish(verdict, used_model, document_grounded)
+        verdict = call(self.model_name)
+        return self._finish(verdict, self.model_name, document_grounded)
 
     async def aevaluate(self, *, question: str, result: dict, chunks=None, pages=None, request_id=None, conversation_id=None, paraphrases=None) -> JudgeVerdict:
         request, document_grounded = await asyncio.to_thread(
@@ -205,16 +189,8 @@ class OutputJudge:
             await asyncio.to_thread(self._record_usage, response, request_id, conversation_id, model, started, wait_ms)
             return verdict
 
-        used_model = self.model_name
-        try:
-            verdict = await call(used_model)
-        except Exception as exc:
-            backup = self._backup_model(exc, used_model)
-            if backup is None:
-                raise
-            used_model = backup
-            verdict = await call(used_model)
-        return self._finish(verdict, used_model, document_grounded)
+        verdict = await call(self.model_name)
+        return self._finish(verdict, self.model_name, document_grounded)
 
 
 class BedrockOutputJudge(OutputJudge):

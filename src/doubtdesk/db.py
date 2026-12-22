@@ -179,18 +179,6 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 );
 CREATE INDEX IF NOT EXISTS idx_ai_usage_request ON ai_usage(request_id);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage(created_at);
-
-CREATE TABLE IF NOT EXISTS eval_runs (
-    id TEXT PRIMARY KEY,
-    status TEXT NOT NULL,
-    mode TEXT NOT NULL,
-    progress INTEGER NOT NULL DEFAULT 0,
-    total INTEGER NOT NULL,
-    results JSONB NOT NULL DEFAULT '[]',
-    error TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
 """
 
 _SCHEMA_LOCK_KEY = 7_204_311_955

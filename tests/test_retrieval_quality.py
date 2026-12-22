@@ -7,8 +7,6 @@ import pytest
 
 from doubtdesk.answering.evidence_selection import choose_evidence_route_rules, garbled_ratio
 from doubtdesk.db import EMBEDDING_DIMENSIONS
-from doubtdesk.evals.metrics import page_metrics, summarize
-from doubtdesk.evals.schemas import EvalsRequest
 from doubtdesk.ingestion.schemas import ChunkRecord, PageRecord
 from doubtdesk.retrieval.hybrid import (
     pin_referenced_pages, reciprocal_rank_fusion, retrieval_queries, with_neighbours,
@@ -185,26 +183,6 @@ def test_rules_attach_weak_text_pages_and_skip_context_only_chunks():
     meta = {("d", 2): {"classification": "low_text"}, ("d", 9): {"classification": "ocr_candidate"}}
     result = rules("What happens?", [chunk("d", 2, 0, "x"), chunk("d", 9, 0, "y", context_only=True)], meta)
     assert result["retrieved_pages"] == [{"doc_id": "d", "page_number": 2}]
-
-
-def test_page_metrics_and_summary():
-    ranked = [chunk("a", 3, 0, "x"), chunk("a", 3, 1, "y"), chunk("a", 5, 0, "z")]
-    metrics = page_metrics(ranked, {("a", 5)})
-    assert metrics["first_relevant_rank"] == 2 and metrics["reciprocal_rank"] == 0.5
-    assert metrics["hit@1"] is False and metrics["hit@4"] is True
-    assert page_metrics(ranked, set()) is None
-    summary = summarize([{"page_metrics": metrics}, {"page_metrics": page_metrics(ranked, {("a", 3)})}, {"page_metrics": None}])
-    assert summary == {"questions": 2, "mrr": 0.75, "hit@1": 0.5, "hit@4": 1.0, "hit@8": 1.0, "hit@20": 1.0}
-
-
-def test_eval_question_caps_depend_on_mode():
-    item = {"question": "What is GFR?", "reference_answer": "125 ml/min", "must_include": ["125"],
-            "expected_pages": [{"filename": "kebo116.pdf", "page_number": 5}]}
-    assert len(EvalsRequest(doc_ids=["d"], questions=[item] * 60, mode="retrieval").questions) == 60
-    with pytest.raises(ValueError):
-        EvalsRequest(doc_ids=["d"], questions=[item] * 11, mode="full")
-    with pytest.raises(ValueError):
-        EvalsRequest(doc_ids=["d"], questions=[{**item, "expected_pages": [{"page_number": 1}]}] * 5)
 
 
 @pytest.mark.parametrize("ocr, status", [

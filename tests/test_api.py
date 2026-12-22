@@ -67,6 +67,10 @@ def test_health(client):
     assert response.json() == {"status": "ok"}
 
 
+def test_admin_evals_routes_are_gone(client):
+    assert not [path for path in client.app.openapi()["paths"] if path.startswith("/admin/evals")]
+
+
 @pytest.mark.parametrize(
     "payload",
     [

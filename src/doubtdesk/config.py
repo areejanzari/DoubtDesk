@@ -14,7 +14,6 @@ class Settings(BaseSettings):
     app_env: str = "development"
     openai_api_key: str = ""
     openai_model: str = "gpt-6-luna"
-    ragas_judge_model: str = "qwen.qwen3-235b-a22b-2507"
     database_url: str = "postgresql://doubtdesk:doubtdesk@127.0.0.1:5432/doubtdesk"
     db_pool_min_size: int = Field(default=1, ge=1)
     db_pool_max_size: int = Field(default=20, ge=1)
@@ -32,12 +31,9 @@ class Settings(BaseSettings):
     output_judge_enabled: bool = True
     output_judge_provider: Literal["bedrock_openai", "bedrock"] = "bedrock_openai"
     output_judge_model: str = "qwen.qwen3-vl-235b-a22b-instruct"
-    output_judge_fallback_model: str = ""
     output_judge_rpm: int = Field(default=120, ge=1)
     aws_region: str = ""
     output_judge_wait_log_ms: int = Field(default=1000, ge=0)
-    judge_rpm: int = Field(default=5, ge=1)
-    judge_embed_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     evidence_text_threshold: float = Field(default=.8, ge=0, le=1)
     evidence_moderate_threshold: float = Field(default=.5, ge=0, le=1)
     evidence_assessment_enabled: bool = False

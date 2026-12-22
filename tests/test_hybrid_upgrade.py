@@ -1,5 +1,3 @@
-import asyncio
-from types import SimpleNamespace
 import pytest
 from doubtdesk.retrieval.hybrid import reciprocal_rank_fusion
 from doubtdesk.memory.store import (
@@ -7,7 +5,6 @@ from doubtdesk.memory.store import (
     ConversationLimitReached, delete_user_conversation,
     list_user_conversations, get_user_recent_exchanges,
 )
-from doubtdesk.evals.schemas import EvalsRequest
 
 
 def test_rrf_merges_dense_and_bm25_without_duplicate_chunks():
@@ -34,43 +31,3 @@ def test_conversation_limit_preserves_existing_history_and_rejects_new(tmp_path)
     assert delete_user_conversation("second", "u")
     assert claim_or_check_conversation("third", "u", max_conversations=2)
     assert not claim_or_check_conversation("second", "u", max_conversations=2)
-
-
-def test_eval_requires_five_questions():
-    item = {"question": "Explain photosynthesis", "reference_answer": "Plants use light to produce sugars", "must_include": ["Light energy is used"]}
-    with pytest.raises(Exception):
-        EvalsRequest(doc_ids=["doc"], questions=[item])
-    valid = EvalsRequest(doc_ids=["doc"], questions=[item] * 5)
-    assert len(valid.questions) == 5
-    assert valid.mode == "full"
-
-
-def test_judge_metric_failure_never_becomes_a_pass():
-    from doubtdesk.evals.judge import RagasJudge
-    from doubtdesk.evals.schemas import MetricThresholds
-
-    class FakeMetric:
-        def __init__(self, value=None, fail=False):
-            self.value = value
-            self.fail = fail
-
-        async def ascore(self, **kwargs):
-            if self.fail:
-                raise ValueError("invalid judge result")
-            return SimpleNamespace(value=self.value)
-
-    judge = RagasJudge.__new__(RagasJudge)
-    judge.metrics = {
-        "context_precision": FakeMetric(0.85),
-        "context_recall": FakeMetric(fail=True),
-    }
-    result = asyncio.run(judge.score(
-        question="What is photosynthesis?",
-        contexts=["Plants use light"],
-        reference="Plants use light",
-        requirements=["Light is needed"],
-        thresholds=MetricThresholds(),
-    ))
-    assert result["scores"]["context_recall"] is None
-    assert not result["all_passed"]
-    assert result["passed"]["context_precision"]

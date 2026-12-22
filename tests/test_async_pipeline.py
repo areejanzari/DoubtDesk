@@ -346,24 +346,8 @@ def test_bedrock_aevaluate_uses_async_client_pacer_and_records_usage(monkeypatch
     failures.assert_not_called()
 
 
-def test_bedrock_aevaluate_fails_over_to_backup_model(monkeypatch):
-    from doubtdesk.answering import output_guardrails
+def test_bedrock_aevaluate_reraises_provider_failure(monkeypatch):
     from doubtdesk.answering.output_guardrails import BedrockOpenAIOutputJudge
-    monkeypatch.setenv("OUTPUT_JUDGE_FALLBACK_MODEL", "backup")
-    failures = Mock()
-    monkeypatch.setattr(output_guardrails, "record_anthropic_failure", failures)
-    monkeypatch.setattr(output_guardrails, "record_anthropic_usage", Mock())
-    client, completions = bedrock_client([unavailable(), chat_reply(json.dumps(verdict(True).model_dump()))])
-    judge = BedrockOpenAIOutputJudge(client, model_name="primary", pacer=AsyncPacer())
-    result = asyncio.run(judge.aevaluate(question="Q", result={"status": "general_knowledge", "answer": "A", "sources": []},
-                                         request_id="req"))
-    assert result.passed and completions.models == ["primary", "backup"]
-    assert failures.call_args.kwargs["error_type"] == "RuntimeError"
-
-
-def test_bedrock_aevaluate_without_backup_reraises(monkeypatch):
-    from doubtdesk.answering.output_guardrails import BedrockOpenAIOutputJudge
-    monkeypatch.delenv("OUTPUT_JUDGE_FALLBACK_MODEL", raising=False)
     client, _ = bedrock_client([unavailable()])
     judge = BedrockOpenAIOutputJudge(client, model_name="primary", pacer=AsyncPacer())
     with pytest.raises(RuntimeError):

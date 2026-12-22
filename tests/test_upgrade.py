@@ -224,25 +224,6 @@ def test_judge_http_503_is_not_a_grounding_failure():
     assert result["judge_needs_fallback"] is False
 
 
-def test_optional_judge_model_fallback_on_503(monkeypatch):
-    monkeypatch.setenv("OUTPUT_JUDGE_FALLBACK_MODEL", "backup-judge-model")
-    error = RuntimeError("High demand")
-    error.code = 503
-    client = MagicMock()
-    client.chat.completions.create.side_effect = [error, chat_reply(verdict().model_dump())]
-    pacer = MagicMock()
-    judge = BedrockOpenAIOutputJudge(client, model_name="primary-judge-model", pacer=pacer)
-    result = judge.evaluate(
-        question="What is ATP?",
-        result={"status": "general_knowledge", "answer": "ATP stores energy", "sources": []},
-    )
-    assert result.passed
-    assert [call.kwargs["model"] for call in client.chat.completions.create.call_args_list] == [
-        "primary-judge-model", "backup-judge-model",
-    ]
-    assert pacer.acquire.call_count == 2
-
-
 def test_verification_failure_is_not_formatted_as_general_knowledge(tmp_path):
     from doubtdesk.api.streaming import finalize_stream_result
 

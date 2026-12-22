@@ -154,27 +154,9 @@ def test_embedding_loader_uses_onnx_without_fallback(monkeypatch):
         embeddings.load_embedding_model()
 
 
-def test_judge_loads_other_models_with_onnx(monkeypatch):
-    from doubtdesk.evals import judge
-    repos = []
-    monkeypatch.setattr(judge, "OnnxEmbeddingModel", lambda repo: repos.append(repo) or SimpleNamespace(encode=None))
-    assert isinstance(judge.judge_embeddings("all-mpnet-base-v2"), judge.SharedHuggingFaceEmbeddings)
-    judge.judge_embeddings("BAAI/bge-small-en-v1.5", SimpleNamespace())
-    assert repos == ["sentence-transformers/all-mpnet-base-v2", "BAAI/bge-small-en-v1.5"]
-
-
 def test_app_import_does_not_load_torch():
     import subprocess
-    code = ("import sys, doubtdesk.api.main, doubtdesk.evals.judge; "
+    code = ("import sys, doubtdesk.api.main; "
             "print(sorted(m for m in ('torch', 'sentence_transformers', 'transformers') if m in sys.modules))")
     output = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
     assert output.strip().splitlines()[-1] == "[]"
-
-
-def test_judge_reuses_app_embedding_model_for_matching_name():
-    from doubtdesk.evals.judge import SharedHuggingFaceEmbeddings, judge_embeddings
-    model = SimpleNamespace(encode=lambda text, normalize_embeddings=True: np.array([1.0, 0.0]))
-    shared = judge_embeddings("sentence-transformers/all-MiniLM-L6-v2", model)
-    assert isinstance(shared, SharedHuggingFaceEmbeddings)
-    assert shared.model_instance is model
-    assert shared.embed_text("hello") == [1.0, 0.0]
